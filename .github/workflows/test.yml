@@ -1,0 +1,48 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        emacs-version:
+          - "29.4"
+          - "30.2"
+          - "31.1"
+          - snapshot
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: purcell/setup-emacs@master
+        with:
+          version: ${{ matrix.emacs-version }}
+
+      - name: Install ugrep
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ugrep
+
+      - name: Install consult
+        run: |
+          emacs -Q --batch --eval '(progn
+            (require (quote package))
+            (setq package-user-dir "/tmp/elpa")
+            (setq package-archives (quote (
+              ("gnu" . "https://elpa.gnu.org/packages/")
+              ("nongnu" . "https://elpa.nongnu.org/nongnu/")
+              ("melpa" . "https://melpa.org/packages/"))))
+            (package-initialize)
+            (package-refresh-contents)
+            (package-install (quote consult)))'
+
+      - name: Run ERT tests
+        run: |
+          CONSULT_DIR=$(find /tmp/elpa -maxdepth 1 -type d -name 'consult-*' | head -n 1)
+          COMPAT_DIR=$(find /tmp/elpa -maxdepth 1 -type d -name 'compat-*' | head -n 1)
+          emacs -Q --batch -L "$COMPAT_DIR" -L "$CONSULT_DIR" -L . \
+            -l consult-ugrep-test.el -f ert-run-tests-batch-and-exit
