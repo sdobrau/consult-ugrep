@@ -1,0 +1,97 @@
+;;; consult-ugrep-test.el --- Tests for consult-ugrep -*- lexical-binding: t; -*-
+
+;;; Code:
+
+(require 'ert)
+(require 'cl-lib)
+(require 'consult)
+(require 'consult-ugrep)
+
+(ert-deftest consult-ugrep-test-default-args ()
+  (should (equal (car consult-ugrep-args) "ugrep"))
+  (should (member "--index" consult-ugrep-args))
+  (should (member "--ignore-files" consult-ugrep-args))
+  (should (member "-r" consult-ugrep-args))
+  (should-not (member "-P" consult-ugrep-args)))
+
+(ert-deftest consult-ugrep-test-builder-basic-command ()
+  (let* ((consult-ugrep-args
+          '("ugrep" "--no-config" "--index" "--null" "--color=never"))
+         (builder (consult-ugrep--make-builder '("/tmp/a" "/tmp/b")))
+         (result (funcall builder "needle"))
+         (command (car result)))
+    (should (equal (car command) "ugrep"))
+    (should (member "--index" command))
+    (should (member "-e" command))
+    (should-not (member "-P" command))
+    (let ((e-position (cl-position "-e" command :test #'equal)))
+      (should e-position)
+      (should (equal (nth (1+ e-position) command) "needle")))
+    (should (equal (last command 2) '("/tmp/a" "/tmp/b")))
+    (should (functionp (cdr result)))))
+
+(ert-deftest consult-ugrep-test-builder-pcre-only-without-index ()
+  (let* ((consult-ugrep-args '("ugrep" "--no-config"))
+         (builder (consult-ugrep--make-builder '("/tmp")))
+         (command (car (funcall builder "foo"))))
+    (should (member "-P" command)))
+  (let* ((consult-ugrep-args '("ugrep" "--no-config" "--index"))
+         (builder (consult-ugrep--make-builder '("/tmp")))
+         (command (car (funcall builder "foo"))))
+    (should-not (member "-P" command))))
+
+(ert-deftest consult-ugrep-test-builder-options-and-fixed-strings ()
+  (let* ((consult-ugrep-args '("ugrep" "--no-config" "--index"))
+         (builder (consult-ugrep--make-builder '("/work")))
+         (command (car (funcall builder "foo -i -C1"))))
+    (should (member "-i" command))
+    (should (member "-C1" command))
+    (should (equal (car (last command)) "/work")))
+  (let* ((consult-ugrep-args '("ugrep" "--no-config" "--index"))
+         (builder (consult-ugrep--make-builder '("/work")))
+         (command (car (funcall builder "foo -F"))))
+    (should (member "-F" command))
+    (should-not (member "-P" command))))
+
+(ert-deftest consult-ugrep-test-builder-string-args ()
+  (let* ((consult-ugrep-args "ugrep --no-config --index")
+         (builder (consult-ugrep--make-builder '("/tmp")))
+         (command (car (funcall builder "foo"))))
+    (should (equal (car command) "ugrep"))
+    (should (member "--no-config" command))
+    (should (member "--index" command))))
+
+(ert-deftest consult-ugrep-test-command-delegates-to-consult-grep ()
+  (let (captured)
+    (cl-letf (((symbol-function 'consult--grep)
+               (lambda (prompt builder &optional dir initial)
+                 (setq captured (list prompt builder dir initial)))))
+      (consult-ugrep "/tmp/project" "initial"))
+    (should (equal (nth 0 captured) "Ugrep"))
+    (should (functionp (nth 1 captured)))
+    (should (equal (nth 2 captured) "/tmp/project"))
+    (should (equal (nth 3 captured) "initial"))))
+
+(ert-deftest consult-ugrep-test-builder-command-runs-ugrep ()
+  (skip-unless (executable-find "ugrep"))
+  (let ((root (make-temp-file "consult-ugrep-test-" t)))
+    (unwind-protect
+        (let ((default-directory root)
+              (consult-ugrep-args
+               '("ugrep" "--no-config" "--null" "-nH" "-s" "-E"
+                 "--no-heading" "--color=never")))
+          (with-temp-file (expand-file-name "a.txt" root)
+            (insert "Alpha needle\nbeta\n"))
+          (let* ((builder (consult-ugrep--make-builder (list root)))
+                 (result (funcall builder "needle"))
+                 (command (car result)))
+            (with-temp-buffer
+              (should (eq 0 (apply #'call-process (car command)
+                                   nil t nil (cdr command))))
+              (let ((output (buffer-string)))
+                (should (string-match-p "a\\.txt" output))
+                (should (string-match-p "needle" output))))))
+      (delete-directory root t))))
+
+(provide 'consult-ugrep-test)
+;;; consult-ugrep-test.el ends here

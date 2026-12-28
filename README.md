@@ -21,3 +21,10 @@ M-x consult-ugrep
 ```
 
 The ugrep command line is configurable through `consult-ugrep-args`.
+
+## Tests
+
+```sh
+emacs -Q --batch -L /path/to/consult -L . \
+  -l consult-ugrep-test.el -f ert-run-tests-batch-and-exit
+```
