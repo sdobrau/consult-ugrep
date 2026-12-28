@@ -1,0 +1,7 @@
+*.elc
+*~
+.#*
+#*#
+.agent-shell/
+__pycache__/
+*.pyc
