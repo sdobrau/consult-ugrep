@@ -8,7 +8,7 @@ preview the results.
 
 ## Requirements
 
-- Emacs
+- Emacs 29.1 or newer (required by Consult 3.x)
 - [Consult](https://github.com/minad/consult)
 - `ugrep`
 
