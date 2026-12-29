@@ -1,5 +1,8 @@
 ;;; consult-ugrep.el --- Consult search command using ugrep -*- lexical-binding: t; -*-
 
+;; Version: 0.1.0
+;; Package-Requires: ((emacs "29.1") (consult "3.0"))
+
 ;;; Commentary:
 ;; A `consult-ripgrep'-style command backed by ugrep. It uses
 ;; ugrep's grep-compatible output format so that Consult can parse
