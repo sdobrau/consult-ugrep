@@ -3,5 +3,6 @@
 .#*
 #*#
 .agent-shell/
+.cask/
 __pycache__/
 *.pyc

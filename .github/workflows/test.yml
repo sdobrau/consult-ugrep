@@ -27,22 +27,15 @@ jobs:
           sudo apt-get update
           sudo apt-get install -y ugrep
 
-      - name: Install consult
+      - name: Install Cask
         run: |
-          emacs -Q --batch --eval '(progn
-            (require (quote package))
-            (setq package-user-dir "/tmp/elpa")
-            (setq package-archives (quote (
-              ("gnu" . "https://elpa.gnu.org/packages/")
-              ("nongnu" . "https://elpa.nongnu.org/nongnu/")
-              ("melpa" . "https://melpa.org/packages/"))))
-            (package-initialize)
-            (package-refresh-contents)
-            (package-install (quote consult)))'
+          git clone --depth 1 https://github.com/cask/cask.git "$HOME/.cask"
+          echo "$HOME/.cask/bin" >> "$GITHUB_PATH"
+
+      - name: Install dependencies
+        run: cask install
 
       - name: Run ERT tests
         run: |
-          CONSULT_DIR=$(find /tmp/elpa -maxdepth 1 -type d -name 'consult-*' | head -n 1)
-          COMPAT_DIR=$(find /tmp/elpa -maxdepth 1 -type d -name 'compat-*' | head -n 1)
-          emacs -Q --batch -L "$COMPAT_DIR" -L "$CONSULT_DIR" -L . \
+          cask emacs --batch -L . \
             -l consult-ugrep-test.el -f ert-run-tests-batch-and-exit
